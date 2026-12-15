@@ -7,6 +7,7 @@ import (
 
 	"github.com/StalkR/goircbot/bot"
 	"github.com/StalkR/goircbot/lib/tavily"
+	"github.com/StalkR/goircbot/lib/truncate"
 )
 
 func find(e *bot.Event, apiKey string) {
@@ -24,7 +25,7 @@ func find(e *bot.Event, apiKey string) {
 		e.Bot.Privmsg(e.Target, "No result.")
 		return
 	}
-	e.Bot.Privmsg(e.Target, s)
+	e.Bot.Privmsg(e.Target, truncate.String(s, 250))
 }
 
 // Register registers the plugin with a bot.

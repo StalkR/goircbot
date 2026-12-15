@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/StalkR/goircbot/bot"
+	"github.com/StalkR/goircbot/lib/truncate"
 	"github.com/StalkR/goircbot/lib/urbandictionary"
 )
 
@@ -19,11 +20,7 @@ func define(e *bot.Event) {
 		e.Bot.Privmsg(e.Target, fmt.Sprintf("error: %s", err))
 		return
 	}
-	def := r.String()
-	if len(def) > 200 {
-		def = def[:200] + "..."
-	}
-	e.Bot.Privmsg(e.Target, def)
+	e.Bot.Privmsg(e.Target, truncate.String(r.String(), 200))
 }
 
 // Register registers the plugin with a bot.

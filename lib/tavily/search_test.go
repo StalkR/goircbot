@@ -47,7 +47,7 @@ func TestSearch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
-	want := "Go is an open source programming language. (https://go.dev/)"
+	want := "https://go.dev/ - Go is an open source programming language."
 	if got.String() != want {
 		t.Errorf("Response.String() = %q, want %q", got.String(), want)
 	}
@@ -89,7 +89,7 @@ func TestResponseString(t *testing.T) {
 				Answer:  "  Short\n answer.  ",
 				Results: []Result{{URL: "https://example.com", Content: "snippet"}},
 			},
-			want: "Short answer. (https://example.com)",
+			want: "https://example.com - Short answer.",
 		},
 		{
 			name: "answer without results",

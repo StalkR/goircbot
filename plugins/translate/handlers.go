@@ -9,6 +9,7 @@ import (
 
 	"github.com/StalkR/goircbot/bot"
 	"github.com/StalkR/goircbot/lib/google/translate"
+	"github.com/StalkR/goircbot/lib/truncate"
 )
 
 func supported(target, key string) ([]string, error) {
@@ -70,10 +71,7 @@ func tr(e *bot.Event, key string) {
 		}
 		reply = fmt.Sprintf("%s->%s: %s\n", source, target, t.TranslatedText)
 	}
-	if len(reply) > 300 {
-		reply = reply[:300]
-	}
-	e.Bot.Privmsg(e.Target, reply)
+	e.Bot.Privmsg(e.Target, truncate.String(reply, 300))
 }
 
 // Register registers the plugin with a bot.

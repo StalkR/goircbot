@@ -47,7 +47,7 @@ func (r *Result) String() string {
 func (r *Response) String() string {
 	if answer := compactSpaces(r.Answer); answer != "" {
 		if len(r.Results) > 0 && r.Results[0].URL != "" {
-			return fmt.Sprintf("%s (%s)", answer, r.Results[0].URL)
+			return fmt.Sprintf("%s - %s", r.Results[0].URL, answer)
 		}
 		return answer
 	}

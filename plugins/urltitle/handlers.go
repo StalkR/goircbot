@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/StalkR/goircbot/bot"
+	"github.com/StalkR/goircbot/lib/truncate"
 	liburl "github.com/StalkR/goircbot/lib/url"
 	"github.com/fluffle/goirc/client"
 )
@@ -44,10 +45,7 @@ func watchLine(b bot.Bot, line *client.Line, ignore map[string]bool) {
 		log.Println("urltitle:", err)
 		return
 	}
-	msg := fmt.Sprintf("%s :: %s", u.Host, title)
-	if len(msg) > 450 {
-		msg = msg[:447] + "..."
-	}
+	msg := truncate.String(fmt.Sprintf("%s :: %s", u.Host, title), 450)
 	b.Privmsg(target, msg)
 }
 
