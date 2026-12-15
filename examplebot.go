@@ -96,7 +96,7 @@ func main() {
 	quotes.Register(b, "/tmp/quotes")
 	renick.Register(b, *nick)
 	scores.Register(b, "/tmp/scores")
-	search.Register(b, "<key>", "<cx>")
+	search.Register(b, "<key>")
 	sed.Register(b)
 	stock.Register(b, "<key>")
 	tail.Register(b, []string{"/etc/passwd"})
