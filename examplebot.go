@@ -43,6 +43,7 @@ import (
 	"github.com/StalkR/goircbot/plugins/urltitle"
 	"github.com/StalkR/goircbot/plugins/weather"
 	"github.com/StalkR/goircbot/plugins/whoami"
+	"github.com/StalkR/goircbot/plugins/wiki"
 	"github.com/fluffle/goirc/logging/glog"
 )
 
@@ -108,5 +109,6 @@ func main() {
 	urltitle.Register(b, ignore)
 	weather.Register(b, "<key>")
 	whoami.Register(b)
+	wiki.Register(b)
 	b.Run()
 }
