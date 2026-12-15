@@ -5,6 +5,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/StalkR/goircbot/lib/truncate"
 )
 
 var (
@@ -111,10 +113,7 @@ func (bl *Backlog) Sed(channel, nick, pattern, replace string) string {
 	for _, line := range bl.Search(channel, nick) {
 		if strings.Contains(line, pattern) {
 			r := strings.Replace(line, pattern, replace, 1)
-			if len(r) > 160 {
-				r = r[:160]
-			}
-			return r
+			return truncate.String(r, 160)
 		}
 	}
 	return ""
