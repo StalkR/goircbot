@@ -91,7 +91,7 @@ func wiki(e *bot.Event) {
 		e.Bot.Privmsg(e.Target, fmt.Sprintf("error: %v", err))
 		return
 	}
-	e.Bot.Privmsg(e.Target, truncate.String(s, 250))
+	e.Bot.Privmsg(e.Target, truncate.String(s, 450))
 }
 
 // Register registers the plugin with a bot.
