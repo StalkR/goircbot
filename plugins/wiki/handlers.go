@@ -13,7 +13,10 @@ import (
 
 var apiURL = "https://en.wikipedia.org/w/api.php"
 
-const userAgent = "goircbot (https://github.com/StalkR/goircbot)"
+const (
+	userAgent = "goircbot (https://github.com/StalkR/goircbot)"
+	maxLen    = 250
+)
 
 type apiResponse struct {
 	Query struct {
@@ -27,18 +30,28 @@ type page struct {
 	FullURL string `json:"fullurl"`
 }
 
+func truncate(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max-3]) + "..."
+}
+
 func (p page) String() string {
-	extract := strings.Join(strings.Fields(p.Extract), " ")
-	if extract != "" {
+	if extract := strings.Join(strings.Fields(p.Extract), " "); extract != "" {
 		if p.FullURL != "" {
-			return fmt.Sprintf("%s (%s)", extract, p.FullURL)
+			if budget := maxLen - len([]rune(p.FullURL)) - 3; budget > 20 {
+				return fmt.Sprintf("%s (%s)", truncate(extract, budget), p.FullURL)
+			}
+			return truncate(fmt.Sprintf("%s (%s)", extract, p.FullURL), maxLen)
 		}
-		return extract
+		return truncate(extract, maxLen)
 	}
 	if p.Title != "" && p.FullURL != "" {
-		return fmt.Sprintf("%s (%s)", p.Title, p.FullURL)
+		return truncate(fmt.Sprintf("%s (%s)", p.Title, p.FullURL), maxLen)
 	}
-	return p.FullURL
+	return truncate(p.FullURL, maxLen)
 }
 
 func search(term string) (string, error) {

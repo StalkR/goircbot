@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestSearch(t *testing.T) {
@@ -115,5 +116,11 @@ func TestPageString(t *testing.T) {
 				t.Errorf("String() = %q, want %q", got, tc.want)
 			}
 		})
+	}
+
+	u := "https://en.wikipedia.org/wiki/Go"
+	got := (page{Extract: strings.Repeat("é", 300), FullURL: u}).String()
+	if utf8.RuneCountInString(got) != maxLen || !strings.HasSuffix(got, "... ("+u+")") || !utf8.ValidString(got) {
+		t.Errorf("unexpected truncation: len=%d valid=%v %q", utf8.RuneCountInString(got), utf8.ValidString(got), got)
 	}
 }
