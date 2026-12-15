@@ -1,4 +1,4 @@
-// Binary client searches the Web using the Tavily API.
+// Binary tavily searches the Web using the Tavily API.
 package main
 
 import (
