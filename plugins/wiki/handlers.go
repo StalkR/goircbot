@@ -9,14 +9,12 @@ import (
 	"strings"
 
 	"github.com/StalkR/goircbot/bot"
+	"github.com/StalkR/goircbot/lib/truncate"
 )
 
 var apiURL = "https://en.wikipedia.org/w/api.php"
 
-const (
-	userAgent = "goircbot (https://github.com/StalkR/goircbot)"
-	maxLen    = 250
-)
+const userAgent = "goircbot (https://github.com/StalkR/goircbot)"
 
 type apiResponse struct {
 	Query struct {
@@ -30,28 +28,17 @@ type page struct {
 	FullURL string `json:"fullurl"`
 }
 
-func truncate(s string, max int) string {
-	r := []rune(s)
-	if len(r) <= max {
-		return s
-	}
-	return string(r[:max-3]) + "..."
-}
-
 func (p page) String() string {
 	if extract := strings.Join(strings.Fields(p.Extract), " "); extract != "" {
 		if p.FullURL != "" {
-			if budget := maxLen - len([]rune(p.FullURL)) - 3; budget > 20 {
-				return fmt.Sprintf("%s (%s)", truncate(extract, budget), p.FullURL)
-			}
-			return truncate(fmt.Sprintf("%s (%s)", extract, p.FullURL), maxLen)
+			return fmt.Sprintf("%s - %s", p.FullURL, extract)
 		}
-		return truncate(extract, maxLen)
+		return extract
 	}
 	if p.Title != "" && p.FullURL != "" {
-		return truncate(fmt.Sprintf("%s (%s)", p.Title, p.FullURL), maxLen)
+		return fmt.Sprintf("%s - %s", p.FullURL, p.Title)
 	}
-	return truncate(p.FullURL, maxLen)
+	return p.FullURL
 }
 
 func search(term string) (string, error) {
@@ -104,7 +91,7 @@ func wiki(e *bot.Event) {
 		e.Bot.Privmsg(e.Target, fmt.Sprintf("error: %v", err))
 		return
 	}
-	e.Bot.Privmsg(e.Target, s)
+	e.Bot.Privmsg(e.Target, truncate.String(s, 250))
 }
 
 // Register registers the plugin with a bot.

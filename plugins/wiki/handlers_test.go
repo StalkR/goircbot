@@ -5,7 +5,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"unicode/utf8"
 )
 
 func TestSearch(t *testing.T) {
@@ -43,7 +42,7 @@ func TestSearch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("search() error = %v", err)
 	}
-	want := "Albert Einstein was a German-born theoretical physicist. (https://en.wikipedia.org/wiki/Albert_Einstein)"
+	want := "https://en.wikipedia.org/wiki/Albert_Einstein - Albert Einstein was a German-born theoretical physicist."
 	if got != want {
 		t.Errorf("search() = %q, want %q", got, want)
 	}
@@ -97,7 +96,7 @@ func TestPageString(t *testing.T) {
 		{
 			name: "extract and url",
 			p:    page{Title: "Go", Extract: "  Go  is\nfast. ", FullURL: "https://en.wikipedia.org/wiki/Go"},
-			want: "Go is fast. (https://en.wikipedia.org/wiki/Go)",
+			want: "https://en.wikipedia.org/wiki/Go - Go is fast.",
 		},
 		{
 			name: "extract only",
@@ -107,7 +106,7 @@ func TestPageString(t *testing.T) {
 		{
 			name: "empty extract falls back to title and url",
 			p:    page{Title: "Go", FullURL: "https://en.wikipedia.org/wiki/Go"},
-			want: "Go (https://en.wikipedia.org/wiki/Go)",
+			want: "https://en.wikipedia.org/wiki/Go - Go",
 		},
 	}
 	for _, tc := range tests {
@@ -116,11 +115,5 @@ func TestPageString(t *testing.T) {
 				t.Errorf("String() = %q, want %q", got, tc.want)
 			}
 		})
-	}
-
-	u := "https://en.wikipedia.org/wiki/Go"
-	got := (page{Extract: strings.Repeat("é", 300), FullURL: u}).String()
-	if utf8.RuneCountInString(got) != maxLen || !strings.HasSuffix(got, "... ("+u+")") || !utf8.ValidString(got) {
-		t.Errorf("unexpected truncation: len=%d valid=%v %q", utf8.RuneCountInString(got), utf8.ValidString(got), got)
 	}
 }
