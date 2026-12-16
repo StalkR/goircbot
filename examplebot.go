@@ -48,8 +48,7 @@ import (
 )
 
 var (
-	host          = flag.String("host", "irc.example.com", "Server host[:port]")
-	ssl           = flag.Bool("ssl", true, "Enable SSL")
+	server        = flag.String("server", "ircs://irc.example.com", "Server irc[s]://host[:port] (separated by comma)")
 	nick          = flag.String("nick", "goircbot", "Bot nick")
 	ident         = flag.String("ident", "goircbot", "Bot ident")
 	channels      = flag.String("channels", "", "Channels to join (separated by comma)")
@@ -61,7 +60,7 @@ var (
 func main() {
 	flag.Parse()
 	glog.Init()
-	b, err := bot.NewBotOptions(bot.Host(*host), bot.Nick(*nick), bot.SSL(*ssl), bot.Ident(*ident),
+	b, err := bot.NewBotOptions(bot.Server(strings.Split(*server, ",")...), bot.Nick(*nick), bot.Ident(*ident),
 		bot.Channels(strings.Split(*channels, ",")),
 		bot.CommandPrefix(*commandPrefix),
 		bot.SplitLen(450))
