@@ -22,7 +22,6 @@ import (
 	"github.com/StalkR/goircbot/plugins/git"
 	"github.com/StalkR/goircbot/plugins/golang"
 	"github.com/StalkR/goircbot/plugins/idle"
-	"github.com/StalkR/goircbot/plugins/imdb"
 	"github.com/StalkR/goircbot/plugins/invite"
 	"github.com/StalkR/goircbot/plugins/mac"
 	"github.com/StalkR/goircbot/plugins/metal"
@@ -36,6 +35,7 @@ import (
 	"github.com/StalkR/goircbot/plugins/stock"
 	"github.com/StalkR/goircbot/plugins/tail"
 	"github.com/StalkR/goircbot/plugins/timezone"
+	"github.com/StalkR/goircbot/plugins/tmdb"
 	"github.com/StalkR/goircbot/plugins/tor"
 	"github.com/StalkR/goircbot/plugins/translate"
 	"github.com/StalkR/goircbot/plugins/up"
@@ -88,7 +88,6 @@ func main() {
 	})
 	golang.Register(b)
 	idle.Register(b, ignore)
-	imdb.Register(b)
 	invite.Register(b)
 	mac.Register(b)
 	metal.Register(b)
@@ -102,6 +101,7 @@ func main() {
 	stock.Register(b, "<key>")
 	tail.Register(b, []string{"/etc/passwd"})
 	timezone.Register(b, "<username>")
+	tmdb.Register(b, "<key>")
 	tor.Register(b, "127.0.0.1:9051", "secret")
 	translate.Register(b, "<key>")
 	up.Register(b)
