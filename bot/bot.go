@@ -4,8 +4,10 @@ package bot
 import (
 	"fmt"
 	"log"
+	"net"
+	"net/url"
 	"sort"
-	"strings"
+	"sync"
 	"time"
 
 	"github.com/StalkR/goircbot/lib/tls"
@@ -34,6 +36,49 @@ type Bot interface {
 	CommandPrefix() string                                    // Return's the bot's prefix used to specify commands
 }
 
+// server holds a parsed IRC server connection target.
+type server struct {
+	host string
+	port string
+	tls  bool
+}
+
+// parseServer parses a server address in irc[s]://host[:port] format
+// (default port 6667 for irc, 6697 for ircs).
+func parseServer(s string) (server, error) {
+	u, err := url.Parse(s)
+	if err != nil {
+		return server{}, fmt.Errorf("invalid server %q: %v", s, err)
+	}
+	useTLS := false
+	switch u.Scheme {
+	case "irc":
+	case "ircs":
+		useTLS = true
+	default:
+		return server{}, fmt.Errorf("unsupported scheme %q in %q (want irc or ircs)", u.Scheme, s)
+	}
+	if u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return server{}, fmt.Errorf("invalid server %q", s)
+	}
+	host, port, err := net.SplitHostPort(u.Host)
+	if err != nil {
+		host = u.Hostname()
+		port = "6667"
+		if useTLS {
+			port = "6697"
+		}
+	}
+	if host == "" || port == "" {
+		return server{}, fmt.Errorf("invalid server %q", s)
+	}
+	return server{
+		host: host,
+		port: port,
+		tls:  useTLS,
+	}, nil
+}
+
 // NewBotOptions creates a new Bot implementation with options.
 func NewBotOptions(options ...Option) (Bot, error) {
 	cfg := &client.Config{
@@ -55,8 +100,8 @@ func NewBotOptions(options ...Option) (Bot, error) {
 
 	b := &botImpl{
 		config:        cfg,
-		reconnect:     true,
-		quit:          make(chan bool),
+		done:          make(chan struct{}),
+		disconnected:  make(chan struct{}),
 		commands:      NewCommands(),
 		commandPrefix: "!",
 	}
@@ -65,14 +110,21 @@ func NewBotOptions(options ...Option) (Bot, error) {
 		option(b)
 	}
 
-	if b.config.Server == "" {
-		return nil, fmt.Errorf("Host option not given")
+	b.applyDeprecatedHost()
+
+	if len(b.serverURLs) == 0 {
+		return nil, fmt.Errorf("Server option not given")
 	}
 
-	if b.config.SSL {
-		hostPort := strings.SplitN(b.config.Server, ":", 2)
-		b.config.SSLConfig = tls.Config(hostPort[0])
+	for _, u := range b.serverURLs {
+		s, err := parseServer(u)
+		if err != nil {
+			return nil, err
+		}
+		b.servers = append(b.servers, s)
 	}
+
+	b.configureServer(b.servers[0])
 
 	if b.config.Me.Ident == "" {
 		b.config.Me.Ident = b.config.Me.Nick
@@ -89,19 +141,16 @@ func NewBotOptions(options ...Option) (Bot, error) {
 // Option represents a configurable option.
 type Option func(*botImpl)
 
-// Host is an option to configure the IRC server host.
-func Host(host string) func(*botImpl) {
-	return func(b *botImpl) { b.config.Server = host }
+// Server is an option to configure one or more IRC servers in
+// irc[s]://host[:port] format (default port 6667 for irc, 6697 for ircs).
+// Can be called multiple times.
+func Server(servers ...string) func(*botImpl) {
+	return func(b *botImpl) { b.serverURLs = append(b.serverURLs, servers...) }
 }
 
 // Nick is an option to configure the bot nick.
 func Nick(nick string) func(*botImpl) {
 	return func(b *botImpl) { b.config.Me.Nick = nick }
-}
-
-// SSL is an option to configure SSL (TLS) on the connection.
-func SSL(ssl bool) func(*botImpl) {
-	return func(b *botImpl) { b.config.SSL = ssl }
 }
 
 // Ident is an option to configure the bot ident.
@@ -139,51 +188,96 @@ func SplitLen(n int) func(impl *botImpl) {
 	return func(b *botImpl) { b.config.SplitLen = n }
 }
 
-// NewBot creates a new Bot implementation with a set of parameters.
-//
-// Deprecated: use NewBotOptions instead.
-func NewBot(host string, ssl bool, nick, ident string, channels []string) Bot {
-	b, _ := NewBotOptions(Host(host), Nick(nick), SSL(ssl), Ident(ident), Channels(channels))
-	return b
-}
-
-// NewBotWithProxy creates a new Bot implementation with a set of parameters including a proxy.
-//
-// Deprecated: use NewBotOptions instead.
-func NewBotWithProxy(host string, ssl bool, nick, ident string, channels []string, proxy string) Bot {
-	b, _ := NewBotOptions(Host(host), Nick(nick), SSL(ssl), Ident(ident), Proxy(proxy), Channels(channels))
-	return b
-}
-
 // botImpl implements Bot.
 type botImpl struct {
-	config        *client.Config
-	conn          *client.Conn
-	reconnect     bool
-	quit          chan bool
-	commands      *Commands
-	channels      []string
-	commandPrefix string
+	config         *client.Config
+	conn           *client.Conn
+	serverURLs     []string
+	deprecatedHost string
+	deprecatedSSL  bool
+	servers        []server
+	done           chan struct{} // closed when Quit() is called
+	doneOnce       sync.Once
+	disconnected   chan struct{} // signaled on each IRC disconnect so Run() can reconnect
+	commands       *Commands
+	channels       []string
+	commandPrefix  string
+}
+
+const reconnectDelay = time.Minute
+
+// disconnectDelay pauses briefly before reconnecting after an unexpected disconnect.
+var disconnectDelay = time.Second
+
+func (b *botImpl) configureServer(s server) {
+	b.config.Server = net.JoinHostPort(s.host, s.port)
+	b.config.SSL = s.tls
+	if s.tls {
+		b.config.SSLConfig = tls.Config(s.host)
+	} else {
+		b.config.SSLConfig = nil
+	}
+}
+
+func (b *botImpl) stopped() bool {
+	select {
+	case <-b.done:
+		return true
+	default:
+		return false
+	}
+}
+
+func (b *botImpl) sleep(d time.Duration) bool {
+	if b.stopped() {
+		return false
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		return true
+	case <-b.done:
+		return false
+	}
 }
 
 // Run starts the Bot by connecting it to IRC. It automatically reconnects.
 func (b *botImpl) Run() {
-	for b.reconnect {
-		if err := b.Conn().Connect(); err != nil {
-			log.Println("Connection error:", err, "- reconnecting in 1 minute")
-			time.Sleep(time.Minute)
-			continue
-		}
+	for !b.stopped() {
+		connected := false
+		for _, s := range b.servers {
+			if b.stopped() {
+				return
+			}
+			b.configureServer(s)
+			if err := b.Conn().Connect(); err != nil {
+				log.Printf("Connection error (%s): %v", b.config.Server, err)
+				continue
+			}
+			connected = true
 
-		// Wait on quit channel for a disconnect event.
-		<-b.quit
+			// Wait for a disconnect event before reconnecting or exiting.
+			<-b.disconnected
+			if !b.sleep(disconnectDelay) {
+				return
+			}
+		}
+		if !connected {
+			log.Printf("All servers failed - reconnecting in %v", reconnectDelay)
+			if !b.sleep(reconnectDelay) {
+				return
+			}
+		}
 	}
 }
 
 // Quit quits the bot from IRC (and no reconnect).
 func (b *botImpl) Quit(msg string) {
-	b.reconnect = false
-	b.conn.Quit(msg)
+	b.doneOnce.Do(func() { close(b.done) })
+	if b.conn.Connected() {
+		b.conn.Quit(msg)
+	}
 }
 
 // Commands returns the underlying Commands.
@@ -264,7 +358,7 @@ func (b *botImpl) setup() {
 			if len(channels) > 0 {
 				b.channels = channels
 			}
-			b.quit <- true
+			b.disconnected <- struct{}{}
 		})
 
 	// Print out any error from the server
