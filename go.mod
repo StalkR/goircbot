@@ -4,7 +4,6 @@ go 1.26.0
 
 require (
 	github.com/StalkR/dnssec-analyzer v1.0.0
-	github.com/StalkR/imdb v1.0.17
 	github.com/fluffle/goirc v1.3.5
 	golang.org/x/sys v0.48.0
 )
